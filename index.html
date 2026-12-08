@@ -1,0 +1,192 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>Site Diary</title>
+<link rel="manifest" href="manifest.json"><meta name="theme-color" content="#0b2a55"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Site Diary"><link rel="apple-touch-icon" href="icons/icon-180.png">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+:root{--bg:#fff;--card:#f3f7fc;--navy:#0b2a55;--btn:#0b2a55;--lb:#3b9ae1;--tx:#12233d;--mu:#62748f;--bd:#d9e3f0;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#0e1726;--card:#16233a;--navy:#8cc2f5;--btn:#2f6fb5;--tx:#e8eef7;--mu:#9aabc2;--bd:#27374f}}
+:root[data-theme=dark]{--bg:#0e1726;--card:#16233a;--navy:#8cc2f5;--btn:#2f6fb5;--tx:#e8eef7;--mu:#9aabc2;--bd:#27374f}
+*{box-sizing:border-box}html,body{height:100%;margin:0}body{background:var(--bg);color:var(--tx);font:15px -apple-system,Helvetica,Arial,sans-serif}
+#app{padding:14px 14px 90px;max-width:640px;margin:auto}
+h2{color:var(--navy);margin:4px 0 10px}h3{color:var(--navy);margin:0 0 8px}small{color:var(--mu);display:block}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:12px;margin:8px 0}
+.hero{background:var(--btn);color:#fff;border-radius:16px;padding:16px}.hero small{color:#cfe3fa}
+.g{display:grid;grid-template-columns:1fr 1fr;gap:8px}.g3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
+.st b{font-size:22px;color:var(--navy);display:block}
+.b,.b2{border:0;border-radius:12px;padding:13px 14px;font-size:15px;font-weight:600;background:var(--btn);color:#fff;cursor:pointer}
+.b2{background:var(--card);color:var(--navy);border:1px solid var(--bd)}.b.d{background:#c0392b}
+.qa{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0}.qa .b2{text-align:left}
+input,select,textarea{width:100%;padding:11px;border:1px solid var(--bd);border-radius:10px;background:var(--bg);color:var(--tx);font:inherit;margin:3px 0}
+input,select,textarea{font-size:16px;min-height:48px}.b,.b2{min-height:50px}
+label{font-weight:600;font-size:13px;color:var(--navy);display:block;margin-top:8px}
+nav{position:fixed;left:0;right:0;bottom:0;background:var(--bg);border-top:1px solid var(--bd);display:flex;padding-bottom:env(safe-area-inset-bottom,0px)}
+nav button{flex:1;border:0;background:none;padding:9px 0;color:var(--mu);font-size:11px}nav button span{display:block;font-size:20px}nav .on{color:var(--navy);font-weight:700}
+.ov{position:fixed;inset:0;background:#0007;z-index:9;display:flex;align-items:flex-end}.sh{background:var(--bg);width:100%;max-height:92%;overflow:auto;border-radius:18px 18px 0 0;padding:16px;max-width:640px;margin:auto}
+.bar{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0 20px}.row{display:grid;grid-template-columns:1fr 1fr;gap:4px;background:var(--card);padding:6px;border-radius:10px;margin:4px 0}
+.x{background:none;border:0;color:#c0392b;font-weight:700}
+.pb{height:12px;background:var(--bd);border-radius:8px;overflow:hidden}.pb i{display:block;height:100%;background:var(--lb)}
+.ph{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px}.ph img{width:100%;height:90px;object-fit:cover;border-radius:10px}
+.w{color:#b9770e;font-size:13px}.tg{position:fixed;top:12px;left:50%;transform:translateX(-50%);background:var(--btn);color:#fff;padding:10px 16px;border-radius:20px;z-index:20}
+</style></head><body><div id="app"></div><nav id="nv"></nav><div id="m"></div><div id="m2"></div>
+<script>
+const $=s=>document.querySelector(s),uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6),
+today=()=>new Date(Date.now()-new Date().getTimezoneOffset()*6e4).toISOString().slice(0,10),
+fd=d=>d?d.split('-').reverse().join('/'):'',DAYS=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'],
+day=d=>d?DAYS[new Date(d+'T00:00').getDay()]:'',esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])),
+n=v=>parseFloat(v)||0,fx=x=>isFinite(x)?String(Math.round(x*1000)/1000):'—',sum=(a,k)=>a.reduce((s,r)=>s+n(r[k]),0);
+const TR=['Supervisor','General Worker','Steel Fixer','Carpenter','Concrete Worker','Bricklayer','Electrician','Plumber','Tiler','Painter','Other'];
+const WORK=['Earthwork','Excavation','Piling','Pile Cap','Foundation','Ground Beam','Column','Beam','Slab','Reinforcement','Formwork','Concreting','Brickwork','Plastering','Roofing','Waterproofing','Tiling','Ceiling','Painting','Doors and Windows','M&E','Plumbing','Sewerage','Drainage','External Works'];
+const ST=['Pending','Submitted','Approved','Rejected','Rectification required'];
+const CHK={Reinforcement:['Bar diameter','Bar spacing','Number of bars','Top reinforcement','Bottom reinforcement','Concrete cover','Anchorage','Lap length','Drawing reference'],Formwork:['Dimensions','Alignment','Level','Supports','Stability','Cleanliness'],Concrete:['Concrete grade','Slump test','Cube test','Delivery ticket','Pouring location','Concrete volume'],General:['Housekeeping','PPE','Safety barriers','Site access']};
+const ROWS={acts:[['loc','Work location'],['blk','Building/Block'],['fl','Floor'],['grid','Gridline'],['desc','Work description'],['qty','Qty completed'],['unit','Unit'],['sub','Subcontractor'],['prog','Progress %']],secs:[['no','Section no.'],['len','Length (m)'],['gauge','Gauge reading']]};
+const pct=r=>n(r.plan)?Math.min(100,n(r.actual)/n(r.plan)*100):0;
+const SC={
+reports:{t:'Daily Diary / Diari Harian',fk:'status',init:()=>({date:today(),weather:'Sunny',hours:'8',acts:[{}],status:'Draft'}),s:r=>[`${r.no} · ${fd(r.date)} ${day(r.date)}`,`${(r.acts||[]).length} activities · ${r.weather} · ${r.status}`],
+f:[['date','Date / Tarikh','date'],['weather','Weather / Cuaca','sel',['Sunny','Cloudy','Light rain','Heavy rain']],['rain','Rain duration (hrs)','num'],['hours','Working hours','num'],['acts','Site activities / Aktiviti','acts'],['prob','Problems encountered / Masalah','area'],['delay','Delays / Kelewatan','area'],['instr','Instructions received / Arahan','area'],['safety','Safety observations / Keselamatan','area'],['rem',"Engineer's remarks / Catatan",'area'],['status','Status','sel',['Draft','Final']]]},
+manpower:{t:'Manpower / Tenaga Kerja',init:()=>({date:today(),trade:'General Worker',hours:'8'}),s:r=>[`${r.company||'-'} — ${r.trade}`,`${r.workers||0} workers × ${r.hours||0}h · ${fd(r.date)}`],fk:'trade',
+f:[['date','Date','date'],['company','Company / Syarikat'],['trade','Trade','sel',TR],['workers','Number of workers','num'],['hours','Working hours','num'],['rem','Remarks','area']]},
+machinery:{t:'Machinery / Jentera',init:()=>({date:today(),ws:'Working',bd:'No',hours:'8',qty:'1'}),s:r=>[`${r.name} (${r.eid||'-'})`,`${r.company||''} · ${r.ws} · Breakdown: ${r.bd} · ${r.hours}h`],fk:'ws',
+f:[['date','Date','date'],['name','Machinery name'],['eid','Equipment ID'],['company','Company'],['qty','Quantity','num'],['hours','Operating hours','num'],['ws','Working status','sel',['Working','Idle','Standby']],['bd','Breakdown','sel',['No','Yes']],['rem','Remarks','area']]},
+material:{t:'Material Delivery / Penghantaran',init:()=>({date:today(),insp:'Pending'}),s:r=>[`${r.desc}`,`${r.qty||''} ${r.unit||''} · ${r.supplier||''} · DO ${r.dno||'-'} · ${r.insp}`],fk:'insp',
+f:[['date','Delivery date','date'],['desc','Material description'],['supplier','Supplier'],['qty','Quantity','num'],['unit','Unit'],['dno','DO number'],['pno','PO number'],['insp','Inspection status','sel',ST],['rem','Remarks','area']]},
+progress:{t:'Construction Progress / Kemajuan',init:()=>({date:today(),item:'Piling',weight:'1'}),s:r=>[`${r.item} — ${fx(pct(r))}%`,`${r.actual||0} / ${r.plan||0} ${r.unit||''} · ${[r.loc,r.blk,r.fl,r.grid].filter(Boolean).join(' ')} · wt ${r.weight||1}`],fk:'item',
+f:[['date','Date','date'],['item','Work item','sel',WORK],['loc','Work location'],['blk','Building/Block'],['fl','Floor'],['grid','Gridline'],['plan','Planned quantity','num'],['actual','Actual quantity','num'],['unit','Unit'],['weight','Project weighting','num'],['rem','Remarks','area']]},
+piling:{t:'Piling Record / Rekod Cerucuk',init:()=>({date:today(),type:'Spun pile',secs:[{}]}),s:r=>[`${r.no} · ${r.type} Ø${r.dia||'-'}`,`${fd(r.date)} · ${fx(sum(r.secs||[],'len'))} m · ${r.loc||''} ${r.grid||''}`],fk:'type',
+f:[['date','Installation date','date'],['no','Pile number'],['type','Pile type','sel',['Spun pile','RC square pile','Bored pile','Micropile']],['dia','Diameter (mm)','num'],['loc','Pile location'],['grid','Gridline'],['machine','Machine model'],['secs','Pile sections (length & gauge)','secs'],['unit','Gauge unit (e.g. bar / MPa)'],['init','Initial reading'],['gfin','Final gauge reading','num'],['press','Hydraulic pressure (as read)'],['pen','Penetration (mm)'],['set','Final set (mm/10 blows)'],['pwl','PWL (m)'],['cut','Cut-off level (m)'],['rem','Remarks','area']]},
+inspections:{t:'Inspection / Pemeriksaan',fk:'status',init:()=>({date:today(),type:'Reinforcement',status:'Pending',ncr:'None',chk:{}}),s:r=>[`${r.type} — ${r.status}`,`${fd(r.date)} · ${r.loc||''} · NCR: ${r.ncr}`],
+f:[['date','Date','date'],['type','Checklist type','sel',Object.keys(CHK)],['loc','Location'],['ref','Drawing reference'],['chk','Checklist','chk'],['rd','Readings / remarks','area'],['status','Status','sel',ST],['ncr','NCR','sel',['None','Open','Closed']]]},
+concrete:{t:'Concrete Pour / Tuangan Konkrit',fk:'grade',init:()=>({date:today(),grade:'G30',cubes:'3'}),s:r=>[`${r.loc||'-'} · ${r.grade} · ${r.vol||0} m³`,`${fd(r.date)} · slump ${r.slump||'-'} mm · ticket ${r.tkt||'-'}`],
+f:[['date','Pour date','date'],['loc','Pouring location'],['grade','Concrete grade','sel',['G20','G25','G30','G35','G40','Other']],['vol','Concrete volume (m³)','num'],['supplier','Supplier'],['tkt','Delivery ticket / DO no.'],['start','Start time (24h)'],['end','End time (24h)'],['slump','Slump (mm)','num'],['cubes','Cube samples (nos)','num'],['cubeid','Cube IDs / 7d-28d results'],['rem','Remarks','area']]},
+drawings:{t:'Drawing Revisions / Pindaan Lukisan',fk:'status',init:()=>({date:today(),rev:'A',status:'Current'}),s:r=>[`${r.no} — Rev ${r.rev}`,`${r.title||''} · ${fd(r.date)} · ${r.status}`],
+f:[['no','Drawing number'],['title','Title'],['rev','Revision'],['date','Date received','date'],['disc','Discipline','sel',['Structural','Architectural','M&E','Civil']],['status','Status','sel',['Current','Superseded','For information']],['rem','Remarks','area']]},
+subcons:{t:'Subcontractor Performance',fk:'rate',init:()=>({date:today(),rate:'4',safe:'4'}),s:r=>[`${r.company} — ${r.work||''}`,`${fd(r.date)} · progress ${fx(pct(r))}% · quality ${r.rate}/5 · safety ${r.safe}/5 · delay ${r.delay||0} d`],
+f:[['date','Date','date'],['company','Subcontractor'],['work','Work package'],['plan','Planned quantity','num'],['actual','Actual quantity','num'],['rate','Quality (1-5)','sel',['5','4','3','2','1']],['safe','Safety (1-5)','sel',['5','4','3','2','1']],['delay','Delay (days)','num'],['men','Manpower provided','num'],['rem','Remarks','area']]},
+photos:{t:'Site Photo / Gambar Tapak',init:()=>({date:today()}),s:r=>[r.desc||'Photo',fd(r.date)],f:[['date','Date','date'],['desc','Description'],['act','Work activity (group)','sel',['',...WORK]],['rep','Link to daily report','sel',()=>['',...db.reports.map(r=>r.no)]]]}};
+let db,tab='dash',sub=null,q='',fv='',F={},CC='',ci=0,cv={};
+const idb=()=>new Promise((a,b)=>{const r=indexedDB.open('sitediary',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>a(r.result);r.onerror=()=>b(r.error)});
+async function load(){try{const d=await idb();return await new Promise(r=>{const g=d.transaction('kv').objectStore('kv').get('db');g.onsuccess=()=>r(g.result);g.onerror=()=>r(null)})}catch(e){return null}}
+async function save(){try{const d=await idb();d.transaction('kv','readwrite').objectStore('kv').put(db,'db')}catch(e){toast('Storage error')}}
+function toast(t){const e=document.createElement('div');e.className='tg';e.textContent=t;document.body.append(e);setTimeout(()=>e.remove(),2500)}
+function seed(){const t=today(),i=uid;return{p:{name:'Block A Apartments Phase 1',loc:'Shah Alam, Selangor',factor:'',funit:'',fref:''},
+reports:[{id:i(),no:'DR-001',date:t,weather:'Cloudy',rain:'1',hours:'8',acts:[{loc:'Block A',blk:'A',fl:'L2',grid:'B-C/3-4',desc:'Column reinforcement fixing',qty:'12',unit:'nos',sub:'Maju Steel',prog:'60'}],prob:'Late delivery of rebar',delay:'2 hrs',instr:'PM: submit RFI for lap length',safety:'Edge protection OK',rem:'Sample record',status:'Draft'}],
+manpower:[{id:i(),date:t,company:'Maju Steel',trade:'Steel Fixer',workers:'8',hours:'8',rem:''},{id:i(),date:t,company:'Main Con',trade:'Supervisor',workers:'2',hours:'9',rem:''}],
+machinery:[{id:i(),date:t,name:'Excavator',eid:'EX-01',company:'Alam Plant',qty:'1',hours:'7',ws:'Working',bd:'No',rem:''}],
+material:[{id:i(),date:t,desc:'Y16 Rebar',supplier:'Steel Supply Sdn Bhd',qty:'5',unit:'ton',dno:'DO-1234',pno:'PO-88',insp:'Pending',rem:''}],
+progress:[{id:i(),date:t,item:'Piling',loc:'Block A',plan:'120',actual:'48',unit:'nos',weight:'3',rem:''},{id:i(),date:t,item:'Excavation',loc:'Block A',plan:'2000',actual:'1500',unit:'m³',weight:'1',rem:''}],
+piling:[{id:i(),date:t,no:'P-001',type:'Spun pile',dia:'400',loc:'Block A',grid:'B/3',machine:'Jacked-in rig',secs:[{no:'1',len:'12',gauge:'150'},{no:'2',len:'12',gauge:'180'}],unit:'bar',gfin:'180',pen:'',set:'',pwl:'',cut:'',rem:'Sample'}],
+inspections:[{id:i(),date:t,type:'Reinforcement',loc:'Block A L2 Col C3',ref:'S-201',chk:{'Bar diameter':'OK','Concrete cover':'NG'},rd:'',status:'Pending',ncr:'Open'}],photos:[]}}
+function go(t,s=null){tab=t;sub=s;q='';fv='';render();scrollTo(0,0)}
+function render(){const T=[['dash','🏠','Dashboard'],['diary','📋','Diary'],['prog','📈','Progress'],['tools','🧰','Tools'],['set','⚙️','Settings']];
+$('#nv').innerHTML=T.map(([k,i,l])=>`<button class="${tab==k?'on':''}" onclick="go('${k}')"><span>${i}</span>${l}</button>`).join('');
+$('#app').innerHTML=tab=='dash'?dash():tab=='diary'?list('reports'):tab=='prog'?progH()+list('progress'):tab=='tools'?(sub=='calc'?calc():sub=='photos'?photos():sub=='hist'?hist():sub=='summ'?summ():sub=='gl'?gl():sub?list(sub):menu()):sets();if(tab=='tools'&&sub=='calc')rc()}
+function overall(){const w=sum(db.progress,'weight')||0;return w?db.progress.reduce((s,r)=>s+pct(r)*(n(r.weight)||1),0)/db.progress.reduce((s,r)=>s+(n(r.weight)||1),0):0}
+function progH(){const o=overall();return`<div class="card"><b>Overall project progress</b><h2>${fx(o)}%</h2><div class="pb"><i style="width:${o}%"></i></div><small>Weighted by configured item weighting × (actual ÷ planned)</small></div>`}
+function dash(){const t=today(),p=db.p,rp=db.reports.filter(r=>r.date==t),acts=rp.reduce((s,r)=>s+(r.acts||[]).filter(a=>a.desc).length,0),mp=sum(db.manpower.filter(r=>r.date==t),'workers');
+const pi=db.inspections.filter(r=>['Pending','Submitted'].includes(r.status)).length,ncr=db.inspections.filter(r=>r.ncr=='Open').length;
+const st=(a,b)=>`<div class="card st"><b>${a}</b>${b}</div>`;
+return`<div class="hero"><small>${fd(t)} · ${day(t)}</small><h2 style="color:#fff">${esc(p.name)}</h2><small>📍 ${esc(p.loc)}</small></div>
+<div class="g">${st(db.reports.length,'Total daily reports')}${st(acts,"Today's activities")}${st(mp,'Manpower today')}${st(pi,'Pending inspections')}${st(ncr,'Open NCR')}${st(fx(overall())+'%','Overall progress')}</div>
+<h3 style="margin-top:14px">Quick actions</h3><div class="qa"><button class="b2" onclick="op('reports')">📋 New Daily Report</button><button class="b2" onclick="op('manpower')">👷 Add Manpower</button><button class="b2" onclick="op('material')">🧱 Add Material</button><button class="b2" onclick="go('tools','photos')">📷 Add Site Photo</button><button class="b2" onclick="op('inspections')">✅ New Inspection</button><button class="b2" onclick="op('piling')">🏗️ Piling Record</button></div>
+<h3>Recent site photographs</h3>${db.photos.length?`<div class="ph">${db.photos.slice(-6).reverse().map(x=>`<img src="${x.img}">`).join('')}</div>`:'<small>No photos yet / Tiada gambar</small>'}`}
+function menu(){const M=[['manpower','👷','Manpower'],['machinery','🚜','Machinery'],['material','🧱','Material'],['piling','🏗️','Piling'],['inspections','✅','Inspections'],['photos','📷','Photos'],['concrete','🚛','Concrete Pours'],['drawings','📐','Drawings'],['subcons','🤝','Subcontractors'],['hist','🕘','Activity History'],['summ','📊','Daily Summary'],['gl','🏢','Progress by Location'],['calc','🧮','Calculator']];
+return`<h2>Tools</h2><div class="g">${M.map(([k,i,l])=>`<button class="b2" style="padding:22px 10px" onclick="go('tools','${k}')"><span style="font-size:26px;display:block">${i}</span>${l}</button>`).join('')}</div>`}
+function list(c){const s=SC[c],fo=s.f.find(x=>x[0]==s.fk),back=tab=='tools'?`<button class="b2" onclick="go('tools')">‹ Back</button> `:'';let info='';
+if(c=='manpower')info=`<small>Total manpower today: <b>${sum(db.manpower.filter(r=>r.date==today()),'workers')}</b></small>`;
+if(c=='subcons'){const g={};db.subcons.forEach(r=>(g[r.company]=g[r.company]||[]).push(r));info=Object.entries(g).map(([k,a])=>`<small><b>${esc(k)}</b>: quality ${fx(sum(a,'rate')/a.length)}/5 · safety ${fx(sum(a,'safe')/a.length)}/5 · delay ${sum(a,'delay')} d · progress ${fx(a.reduce((s,r)=>s+pct(r),0)/a.length)}%</small>`).join('')}
+if(c=='piling'){const d=db.piling.filter(r=>r.date==today());info=`<small>Today: <b>${d.length}</b> piles installed · ${fx(d.reduce((a,r)=>a+sum(r.secs||[],'len'),0))} m</small>`}
+return`<h2>${s.t}</h2>${info}<div style="display:flex;gap:6px;margin:8px 0">${back}<button class="b" onclick="op('${c}')">+ New</button></div><input placeholder="🔍 Search" value="${esc(q)}" oninput="q=this.value;fl('${c}')">
+${fo?`<select onchange="fv=this.value;fl('${c}')"><option value="">All ${esc(fo[1])}</option>${fo[3].map(o=>`<option ${fv==o?'selected':''}>${esc(o)}</option>`).join('')}</select>`:''}<div id="lst">${cards(c)}</div>`}
+function fl(c){$('#lst').innerHTML=c=='hist'?hrows():cards(c)}
+function cards(c){const s=SC[c],r=db[c].filter(r=>(!fv||r[s.fk]==fv)&&JSON.stringify(r).toLowerCase().includes(q.toLowerCase())).sort((a,b)=>(b.date||'')>(a.date||'')?1:-1);
+return r.map(r=>{const[a,b]=s.s(r);return`<div class="card" onclick="op('${c}','${r.id}')"><b>${esc(a)}</b><small>${esc(b)}</small></div>`}).join('')||'<small>No records / Tiada rekod</small>'}
+function photos(){return`<h2>Site Photos / Gambar</h2><div style="display:flex;gap:6px;margin-bottom:8px"><button class="b2" onclick="go('tools')">‹ Back</button><label class="b" style="margin:0;color:#fff">📷 Camera<input type="file" accept="image/*" capture="environment" hidden onchange="ph(this)"></label><label class="b" style="margin:0;color:#fff">🖼 Upload<input type="file" accept="image/*" hidden onchange="ph(this)"></label></div>
+${db.photos.slice().reverse().map(x=>`<div class="card" onclick="op('photos','${x.id}')"><img src="${x.img}" style="width:100%;border-radius:10px"><b>${esc(x.desc||'No description')}</b><small>${fd(x.date)} ${esc(x.act||'')} ${esc(x.rep||'')}</small></div>`).join('')||'<small>No photos yet</small>'}`}
+function ph(el){const f=el.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{const i=new Image();i.onload=()=>{const k=Math.min(1,900/Math.max(i.width,i.height)),c=document.createElement('canvas');c.width=i.width*k;c.height=i.height*k;c.getContext('2d').drawImage(i,0,0,c.width,c.height);CC='photos';F={...SC.photos.init(),img:c.toDataURL('image/jpeg',.7)};fr()};i.src=r.result};r.readAsDataURL(f)}
+function op(c,id){CC=c;if(id)F=JSON.parse(JSON.stringify(db[c].find(x=>x.id==id)));else{let d=null;try{d=JSON.parse(localStorage.getItem('draft:'+c))}catch(e){}F=d||SC[c].init();if(d)toast('Draft restored')}fr()}
+function fld([k,l,t,o]){const v=F[k]??'';
+if(t=='acts'||t=='secs')return`<label>${l}</label>`+(F[k]||[]).map((r,i)=>`<div class="row">${ROWS[t].map(([f,fl])=>`<input placeholder="${fl}" value="${esc(r[f])}" oninput="F['${k}'][${i}]['${f}']=this.value;cb()">`).join('')}<button class="x" onclick="rr('${k}',${i})">✕ Remove</button></div>`).join('')+`<button class="b2" onclick="F['${k}'].push({});fr()">+ Add row</button>`;
+if(t=='chk')return`<label>${l}</label>`+(CHK[F.type]||[]).map(it=>`<div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><span>${it}</span><select style="width:110px" onchange="F.chk['${it}']=this.value">${['','OK','NG','N/A'].map(x=>`<option ${F.chk[it]==x?'selected':''}>${x}</option>`).join('')}</select></div>`).join('');
+const L=`<label>${l}</label>`;
+if(t=='sel'){const ops=typeof o=='function'?o():o;return L+`<select onchange="F['${k}']=this.value;${k=='type'&&CC=='inspections'?'F.chk={};fr()':''}">${ops.map(x=>`<option ${v==x?'selected':''}>${esc(x)}</option>`).join('')}</select>`}
+if(t=='area')return L+`<textarea rows="2" oninput="F['${k}']=this.value">${esc(v)}</textarea>`;
+return L+`<input type="${t=='date'?'date':'text'}" ${t=='num'?'inputmode="decimal"':''} value="${esc(v)}" oninput="F['${k}']=this.value;cb()">`}
+function fr(){const s=SC[CC];$('#m').innerHTML=`<div class="ov"><div class="sh"><h3>${s.t}</h3>${F.img?`<img src="${F.img}" style="width:100%;border-radius:10px">`:''}${s.f.map(fld).join('')}${CC=='piling'?`<div class="card" id="cb">${pcalc(F)}</div>`:''}
+<div class="bar"><button class="b" onclick="sv()">Save</button>${CC=='reports'?`<button class="b2" onclick="sv(1)">PDF</button>`:''}${F.id?`<button class="b d" onclick="dl()">Delete</button>`:''}${F.id||F.img?'':`<button class="b2" onclick="try{localStorage.removeItem('draft:'+CC)}catch(e){};F=SC[CC].init();fr()">Clear draft</button>`}<button class="b2" onclick="$('#m').innerHTML=''">Cancel</button></div></div></div>`}
+function rr(k,i){F[k].splice(i,1);fr()}
+function cb(){if(CC=='piling'&&$('#cb'))$('#cb').innerHTML=pcalc(F)}
+function pcalc(r){const s=r.secs||[],t=sum(s,'len'),p=db.p,h=`<b>Calculation</b><small>Total length = ${s.map(x=>n(x.len)).join(' + ')||0} = <b>${fx(t)} m</b></small>`;
+if(!r.gfin)return h+'<small>Enter final gauge reading for jacking force.</small>';
+if(!n(p.factor)||!p.fref)return h+'<div class="w">⚠ Jacking force not calculated: enter a verified calibration factor and its calibration chart/certificate reference in Settings. No conversion is assumed.</div>';
+return h+`<small>Jacking force = gauge reading × calibration factor<br>= ${r.gfin} ${esc(r.unit||'')} × ${p.factor} kN/${esc(p.funit||'unit')}<br>= <b>${fx(n(r.gfin)*n(p.factor))} kN</b> (ref: ${esc(p.fref)})</small>`}
+async function sv(pf){const s=SC[CC];if(!F.date){toast('Date required');return}
+if(CC=='reports'&&!F.id)F.no='DR-'+String(db.reports.length+1).padStart(3,'0');
+const a=db[CC],i=a.findIndex(x=>x.id==F.id);if(i>=0)a[i]=F;else{F.id=uid();a.push(F)}
+await save();try{localStorage.removeItem('draft:'+CC)}catch(e){}$('#m').innerHTML='';render();toast('Saved');if(pf)pdf(F.id)}
+function cf(msg,fn){window.CFN=fn;$('#m2').innerHTML=`<div class="ov" style="z-index:12;align-items:center"><div class="sh" style="border-radius:16px;max-width:340px"><p>${msg}</p><div class="bar"><button class="b d" onclick="$('#m2').innerHTML='';CFN()">Yes, continue</button><button class="b2" onclick="$('#m2').innerHTML=''">Cancel</button></div></div></div>`}
+function dl(){cf('Delete this record? This cannot be undone.',async()=>{db[CC]=db[CC].filter(x=>x.id!=F.id);await save();$('#m').innerHTML='';render();toast('Deleted')})}
+const CALC=[
+['Concrete volume',[['L','Length (m)'],['W','Width (m)'],['H','Height (m)']],v=>({f:'V = L × W × H',st:[`V = ${v.L} × ${v.W} × ${v.H}`],r:fx(v.L*v.W*v.H)+' m³'})],
+['Slab concrete volume',[['L','Length (m)'],['W','Width (m)'],['H','Thickness (m)']],v=>({f:'V = L × W × t',st:[`V = ${v.L} × ${v.W} × ${v.H}`],r:fx(v.L*v.W*v.H)+' m³'})],
+['Beam concrete volume',[['L','Length (m)'],['W','Width (m)'],['H','Depth (m)'],['N','Number of beams']],v=>({f:'V = L × b × D × N',st:[`V = ${v.L} × ${v.W} × ${v.H} × ${v.N||1}`],r:fx(v.L*v.W*v.H*(v.N||1))+' m³'})],
+['Column concrete volume',[['L','Width b (m)'],['W','Depth d (m)'],['H','Height (m)'],['N','Number of columns']],v=>({f:'V = b × d × h × N',st:[`V = ${v.L} × ${v.W} × ${v.H} × ${v.N||1}`],r:fx(v.L*v.W*v.H*(v.N||1))+' m³'})],
+['Excavation volume',[['L','Length (m)'],['W','Width (m)'],['H','Depth (m)']],v=>({f:'V = L × W × D',st:[`V = ${v.L} × ${v.W} × ${v.H}`],r:fx(v.L*v.W*v.H)+' m³ (bank volume, no swell)'})],
+['Steel weight / reinforcement quantity',[['d','Bar diameter (mm)'],['L','Bar length (m)'],['N','Number of bars']],v=>{const u=v.d*v.d/162,tl=v.L*(v.N||1);return{f:'Unit weight = d² ÷ 162 (kg/m); Weight = unit weight × L × N',st:[`Unit weight = ${v.d}² ÷ 162 = ${fx(u)} kg/m`,`Total length = ${v.L} × ${v.N||1} = ${fx(tl)} m`,`Weight = ${fx(u)} × ${fx(tl)}`],r:fx(u*tl)+' kg'}}],
+['Roof slope',[['L','Horizontal distance (m)'],['H','Height difference (m)']],v=>({f:'Slope % = H ÷ L × 100; Angle = atan(H ÷ L)',st:[`Slope = ${v.H} ÷ ${v.L} × 100 = ${fx(v.H/v.L*100)} %`,`Angle = atan(${fx(v.H/v.L)})`],r:fx(v.H/v.L*100)+' %  /  '+fx(Math.atan(v.H/v.L)*180/Math.PI)+'°'})],
+['Piling: total installed length',[],v=>{const l=db.piling.map(r=>sum(r.secs||[],'len'));return{f:'Total = Σ all pile section lengths',st:[`${db.piling.length} piles: ${l.map(fx).join(' + ')||0}`],r:fx(l.reduce((a,b)=>a+b,0))+' m'}}]];
+function calc(){return`<h2>Calculator</h2><button class="b2" onclick="go('tools')">‹ Back</button><select onchange="ci=+this.value;cv={};render()">${CALC.map((c,i)=>`<option value="${i}" ${ci==i?'selected':''}>${c[0]}</option>`).join('')}</select>${CALC[ci][1].map(([k,l])=>`<label>${l}</label><input inputmode="decimal" value="${cv[k]??''}" oninput="cv[this.dataset.k]=n(this.value);rc()" data-k="${k}">`).join('')}<div class="card" id="cr"></div><small>Site estimation tool only — not a substitute for approved structural design calculations.</small>`}
+function rc(){const r=CALC[ci][2](cv);$('#cr').innerHTML=`<small>Formula</small><b>${r.f}</b><small>Steps</small>${r.st.map(s=>`<div>${s}</div>`).join('')}<small>Result</small><h2>${r.r}</h2>`}
+function sets(){const p=db.p,L=p.lastBackup?new Date(p.lastBackup).toLocaleString('en-GB',{hour12:false}):'Never';
+setTimeout(()=>{navigator.storage&&navigator.storage.estimate&&navigator.storage.estimate().then(e=>{const x=$('#su');if(x)x.textContent=((e.usage||0)/1048576).toFixed(2)+' MB used'}).catch(()=>{})});
+const pi=(k,l)=>`<label>${l}</label><input value="${esc(p[k])}" onchange="db.p['${k}']=this.value;save()">`;
+return`<h2>Settings</h2><div class="card"><h3>Project</h3>${pi('name','Project name')}${pi('loc','Location')}</div>
+<div class="card"><h3>Hydraulic gauge calibration</h3><small>Required for jacking force (kN). Nothing is assumed.</small>${pi('factor','Verified factor (kN per gauge unit)')}${pi('funit','Gauge unit (e.g. bar)')}${pi('fref','Calibration chart / certificate ref.')}</div>
+<div class="card"><h3>Backup & Restore</h3><small>Last backup: ${L} · <span id="su">…</span></small><div class="bar"><button class="b" onclick="bk()">Backup ZIP</button><button class="b2" onclick="rsM()">Restore</button></div></div>
+<div class="card"><h3>Export Excel</h3><div class="bar"><button class="b2" onclick="xl()">Export all to .xlsx</button></div></div>
+<div class="card"><h3>Data</h3><div class="bar"><button class="b d" onclick="cf('Erase ALL data and reload sample data?',async()=>{db=seed();await save();render()})">Reset to sample data</button></div></div>
+<small>All data is stored locally on this device (IndexedDB). RM · DD/MM/YYYY · 24h.<br>Backup = ZIP (data + photos): tap Backup ZIP, then Save to Files. Restore: choose that ZIP.<br>The Home Screen app and Safari tabs keep separate data.</small>`}
+async function deliver(name,blob){const f=new File([blob],name,{type:blob.type});
+try{if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:name});toast('Shared / saved');return}}catch(e){if(e.name=='AbortError')return}
+try{const u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download=name;document.body.append(a);a.click();a.remove();
+$('#m2').innerHTML=`<div class="ov" style="z-index:12;align-items:center"><div class="sh" style="border-radius:16px;max-width:340px"><p><b>${esc(name)}</b> is ready.</p><p>If no download started, tap Open / Save, then use Share → Save to Files.</p><div class="bar"><a class="b" href="${u}" target="_blank" download="${esc(name)}" style="text-decoration:none">Open / Save</a><button class="b2" onclick="$('#m2').innerHTML=''">Close</button></div></div></div>`}catch(e){toast('Download unavailable')}}
+async function bk(){try{const z=new JSZip(),d=JSON.parse(JSON.stringify(db));d.p.lastBackup=new Date().toISOString();
+d.photos.forEach(x=>{if(x.img&&x.img.startsWith('data:')){z.file(`photos/${x.id}.jpg`,x.img.split(',')[1],{base64:true});x.file=`photos/${x.id}.jpg`;delete x.img}});
+z.file('data.json',JSON.stringify({app:'sitediary',v:2,at:d.p.lastBackup,data:d}));
+const b=await z.generateAsync({type:'blob',compression:'DEFLATE'});db.p.lastBackup=d.p.lastBackup;await save();render();await deliver('SiteDiary-backup-'+today()+'.zip',b)}catch(e){toast('Backup failed: '+e.message)}}
+function rsM(){$('#m').innerHTML=`<div class="ov"><div class="sh"><h3>Restore backup</h3><label>Choose ZIP or JSON backup</label><input type="file" accept=".zip,.json" onchange="rf(this)"><label>…or paste backup JSON</label><textarea id="rt" rows="4"></textarea><div class="bar"><button class="b" onclick="rs($('#rt').value)">Restore pasted</button><button class="b2" onclick="$('#m').innerHTML=''">Cancel</button></div></div></div>`}
+async function rf(el){const f=el.files[0];if(!f)return;try{let o;if(/\.zip$/i.test(f.name)){const z=await JSZip.loadAsync(f),j=z.file('data.json');if(!j)throw Error('data.json missing');o=JSON.parse(await j.async('string'));for(const x of(o.data&&o.data.photos)||[]){if(x.file){const e=z.file(x.file);if(!e)throw Error('missing '+x.file);x.img='data:image/jpeg;base64,'+await e.async('base64');delete x.file}}}else o=JSON.parse(await f.text());rs(o)}catch(e){toast('Invalid backup: '+e.message)}}
+function rs(t){let o;try{o=typeof t=='string'?JSON.parse(t):t}catch(e){toast('Invalid file');return}const d=o&&o.data,K=['reports','manpower','machinery','material','progress','piling','inspections','photos'];
+if(!o||o.app!='sitediary'||!d||!d.p||!K.every(k=>Array.isArray(d[k]))||d.photos.some(x=>x.img&&typeof x.img!='string')){toast('Not a valid Site Diary backup');return}
+['concrete','drawings','subcons'].forEach(k=>d[k]=Array.isArray(d[k])?d[k]:[]);
+cf(`Valid backup (${o.at?fd(o.at.slice(0,10)):'?'}): ${d.reports.length} reports, ${d.photos.length} photos, ${d.piling.length} piles. Replace ALL current data?`,async()=>{db=d;await save();$('#m').innerHTML='';render();toast('Restored')})}
+function xl(){try{const wb=XLSX.utils.book_new(),flat=c=>db[c].map(r=>{const o={};SC[c].f.forEach(([k,l])=>{let v=r[k];if(Array.isArray(v))v=v.map(x=>Object.values(x).join(' | ')).join('; ');else if(v&&typeof v=='object')v=JSON.stringify(v);o[l]=v??''});if(c=='reports')o['Report No']=r.no;return o});
+[['reports','Daily Site Diary'],['manpower','Manpower'],['machinery','Machinery'],['material','Material'],['piling','Piling'],['progress','Progress'],['concrete','Concrete Pours'],['drawings','Drawings'],['subcons','Subcontractors'],['inspections','Inspections']].forEach(([c,s])=>XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(flat(c)),s));deliver('SiteDiary-'+today()+'.xlsx',new Blob([XLSX.write(wb,{bookType:'xlsx',type:'array'})],{type:'application/octet-stream'}))}catch(e){toast('Export unavailable here')}}
+function pdf(id){try{const r=db.reports.find(x=>x.id==id),p=db.p,{jsPDF}=window.jspdf,d=new jsPDF();let y=15;
+const L=(t,b)=>{d.setFont('helvetica',b?'bold':'normal');d.setFontSize(b?11:9);d.splitTextToSize(String(t),180).forEach(l=>{if(y>280){d.addPage();y=15}d.text(l,15,y);y+=b?6:4.6})};
+const dt=x=>x.date==r.date;d.setFontSize(16);d.setFont('helvetica','bold');d.text('DAILY SITE DIARY',15,y);y+=8;
+L(`Project: ${p.name}`);L(`Location: ${p.loc}`);L(`Report No: ${r.no}   Date: ${fd(r.date)} (${day(r.date)})`);L(`Weather: ${r.weather}   Rain: ${r.rain||0} h   Working hours: ${r.hours||0}`);
+L('Daily activities',1);(r.acts||[]).forEach((a,i)=>L(`${i+1}. ${a.desc||''} | ${a.loc||''} ${a.blk||''} ${a.fl||''} ${a.grid||''} | ${a.qty||''} ${a.unit||''} | ${a.sub||''} | ${a.prog||''}%`));
+const mp=db.manpower.filter(dt);L(`Manpower (total ${sum(mp,'workers')})`,1);mp.forEach(m=>L(`${m.company} - ${m.trade}: ${m.workers} x ${m.hours}h ${m.rem||''}`));
+L('Machinery',1);db.machinery.filter(dt).forEach(m=>L(`${m.name} ${m.eid} (${m.company}) qty ${m.qty}, ${m.hours}h, ${m.ws}, breakdown ${m.bd}`));
+L('Material delivery',1);db.material.filter(dt).forEach(m=>L(`${m.desc} ${m.qty} ${m.unit} - ${m.supplier}, DO ${m.dno}, PO ${m.pno}, ${m.insp}`));
+L('Piling',1);db.piling.filter(dt).forEach(m=>L(`${m.no} ${m.type} D${m.dia}: ${fx(sum(m.secs||[],'len'))} m at ${m.loc} ${m.grid}`));
+L('Concrete pours',1);db.concrete.filter(dt).forEach(m=>L(`${m.loc} ${m.grade} ${m.vol} m3, slump ${m.slump||'-'}, ticket ${m.tkt||'-'}, cubes ${m.cubes||'-'}`));L('Progress (overall '+fx(overall())+'%)',1);db.progress.forEach(m=>L(`${m.item}: ${fx(pct(m))}% (${m.actual}/${m.plan} ${m.unit})`));
+L('Inspections',1);db.inspections.filter(dt).forEach(m=>L(`${m.type} @ ${m.loc}: ${m.status}, NCR ${m.ncr}`));
+L('Problems',1);L(r.prob||'-');L('Delays',1);L(r.delay||'-');L('Instructions received',1);L(r.instr||'-');L('Safety observations',1);L(r.safety||'-');L("Engineer's remarks",1);L(r.rem||'-');
+const im=db.photos.filter(x=>x.rep==r.no||x.date==r.date);if(im.length){L('Site photographs',1);im.forEach((x,i)=>{if(y>230){d.addPage();y=15}d.addImage(x.img,'JPEG',15+(i%3)*62,y,58,44);if(i%3==2||i==im.length-1)y+=48;});}
+if(y>250){d.addPage();y=15}y+=15;d.text('Prepared by: ____________',15,y);d.text('Checked by: ____________',80,y);d.text('Signature / Date: ________',140,y);
+deliver(r.no+'.pdf',d.output('blob'))}catch(e){toast('PDF error: '+e.message)}}
+function hist(){return`<h2>Activity History</h2><button class="b2" onclick="go('tools')">‹ Back</button><input placeholder="🔍 Search activities" value="${esc(q)}" oninput="q=this.value;fl('hist')"><div id="lst">${hrows()}</div>`}
+function hrows(){const a=[];db.reports.forEach(r=>(r.acts||[]).forEach(x=>a.push({...x,date:r.date,no:r.no})));return a.filter(x=>JSON.stringify(x).toLowerCase().includes(q.toLowerCase())).sort((a,b)=>b.date>a.date?1:-1).map(x=>`<div class="card"><b>${esc(x.desc||'-')}</b><small>${fd(x.date)} · ${x.no} · ${esc([x.loc,x.blk,x.fl,x.grid].filter(Boolean).join(' '))} · ${esc(x.qty||'')} ${esc(x.unit||'')} · ${esc(x.sub||'')} · ${esc(x.prog||'')}%</small></div>`).join('')||'<small>No activities</small>'}
+let sd=today();
+function summ(){const e=x=>x.filter(r=>r.date==sd),R=e(db.reports),mp=e(db.manpower),pl=e(db.piling),cn=e(db.concrete),ins=e(db.inspections),L=(a,b)=>`<div class="card"><b>${a}</b><small>${b}</small></div>`,by={};mp.forEach(m=>by[m.trade]=(by[m.trade]||0)+n(m.workers));
+return`<h2>Daily Summary</h2><button class="b2" onclick="go('tools')">‹ Back</button><label>Date</label><input type="date" value="${sd}" onchange="sd=this.value;render()">
+${L('Reports',R.map(r=>`${r.no} (${r.status}, ${r.weather})`).join(', ')||'None')}${L('Activities',R.reduce((s,r)=>s+(r.acts||[]).length,0))}${L('Manpower: '+sum(mp,'workers'),Object.entries(by).map(([k,v])=>k+' '+v).join(' · ')||'-')}
+${L('Machinery: '+e(db.machinery).length,e(db.machinery).filter(m=>m.bd=='Yes').length+' breakdown')}${L('Deliveries: '+e(db.material).length,e(db.material).map(m=>m.desc).join(', ')||'-')}${L('Piles: '+pl.length,fx(pl.reduce((a,r)=>a+sum(r.secs||[],'len'),0))+' m')}${L('Concrete pours: '+cn.length,fx(sum(cn,'vol'))+' m³')}${L('Inspections: '+ins.length,ins.map(i=>i.type+' '+i.status).join(', ')||'-')}
+${L('Problems / delays',R.map(r=>[r.prob,r.delay].filter(Boolean).join('; ')).filter(Boolean).join(' | ')||'-')}${R[0]?`<button class="b" onclick="pdf('${R[0].id}')">PDF report</button>`:''}`}
+function gl(){const g={};db.progress.forEach(r=>{const k=[r.blk||'-',r.fl||'-',r.grid||'-'].join(' / ');(g[k]=g[k]||[]).push(r)});
+return`<h2>Progress by Block / Floor / Grid</h2><button class="b2" onclick="go('tools')">‹ Back</button>${Object.entries(g).map(([k,a])=>{const w=a.reduce((s,r)=>s+(n(r.weight)||1),0),p=a.reduce((s,r)=>s+pct(r)*(n(r.weight)||1),0)/w;return`<div class="card"><b>${esc(k)}</b><small>${a.length} items: ${esc(a.map(r=>r.item).join(', '))}</small><div class="pb"><i style="width:${p}%"></i></div><small>${fx(p)}%</small></div>`}).join('')||'<small>Add Block/Floor/Gridline to progress items</small>'}`}
+let dtm;function dsv(){if(!$('#m').innerHTML||!CC||F.id||F.img)return;clearTimeout(dtm);dtm=setTimeout(()=>{try{localStorage.setItem('draft:'+CC,JSON.stringify(F))}catch(e){}},400)}
+document.addEventListener('input',dsv);document.addEventListener('change',dsv);
+(async()=>{db=await load();if(!db){db=seed()}['concrete','drawings','subcons'].forEach(k=>db[k]=db[k]||[]);await save();try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}try{if('serviceWorker' in navigator&&(location.protocol=='https:'||location.hostname=='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}render()})();
+</script></body></html>
